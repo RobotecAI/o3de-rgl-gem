@@ -53,8 +53,11 @@ You can also choose one of the presets provided by the ROS2 Gem to create a LiDA
 ## Requirements
 
 - [
-  **Runtime requirements** of the Robotec GPU Lidar.
-  ](https://github.com/RobotecAI/RobotecGPULidar#runtime-requirements)
+  **Runtime requirements** of the Robotec GPU Lidar
+  ](https://github.com/RobotecAI/RobotecGPULidar/tree/develop#runtime-requirements), including the CUDA runtime
+  (`libcudart`) installed from NVIDIA.
+- The [Robotec GPU Lidar](https://github.com/RobotecAI/RobotecGPULidar/tree/develop) library (`libRobotecGPULidar.so`)
+  built from source from the `develop` branch with the ROS 2 extension (see **Setup**).
 - Any O3DE project with the [O3DE ROS2 Gem](https://github.com/o3de/o3de-extras/tree/development/Gems/ROS2) enabled.
 - The following ROS2 packages installed on your system:
     - `cyclonedds`,
@@ -68,8 +71,8 @@ You can also choose one of the presets provided by the ROS2 Gem to create a LiDA
   sudo apt install -y ros-${ROS_DISTRO}-radar-msgs
   ```
 
-***IMPORTANT:*** *You do not need to download or set up the RobotecGPULidar library itself and only have to meet
-the **RUNTIME** requirements.*
+***IMPORTANT:*** *You need to build the RobotecGPULidar library yourself and provide its location when configuring
+your project (see **Setup**).*
 
 ## Setup
 
@@ -91,8 +94,37 @@ the **RUNTIME** requirements.*
    **_Note:_** _This table describes build combinations that are guaranteed to work. There may exist other working build
    combinations._
 
-3. **Register the Gem.** \
-   You can either register the gem through the Command Line Interface or the O3DE Project Manager:
+3. **Build and provide the RobotecGPULidar library.** \
+   Build [RobotecGPULidar](https://github.com/RobotecAI/RobotecGPULidar/tree/develop) from source from the `develop`
+   branch with the ROS 2 extension. Follow its
+   [building instructions](https://github.com/RobotecAI/RobotecGPULidar/tree/develop#building-on-ubuntu-2224)
+   (CUDA Toolkit, OptiX 7.2 headers, which are also available from
+   [NVIDIA/optix-dev](https://github.com/NVIDIA/optix-dev/tree/v7.2.0)) and the
+   [ROS 2 extension instructions](https://github.com/RobotecAI/RobotecGPULidar/blob/develop/docs/Ros2Extension.md).
+   With the same ROS 2 distribution sourced as the one used by your project, run:
+    ```bash
+    git clone -b develop https://github.com/RobotecAI/RobotecGPULidar.git
+    cd RobotecGPULidar
+    export OptiX_INSTALL_DIR=<optix-dir>
+    ./setup.py --install-deps
+    ./setup.py --install-ros2-deps
+    ./setup.py --with-ros2
+    ```
+   Next, set the absolute path of the RobotecGPULidar directory with the `RGL_CUSTOM_SOURCE_DIR` variable. The Gem
+   uses the API headers from this directory and the library from `build/lib/libRobotecGPULidar.so` inside it. You can
+   either export it as an environment variable (it needs to be set each time your project is configured):
+    ```bash
+    export RGL_CUSTOM_SOURCE_DIR=<rgl-dir>
+    ```
+   or pass it to CMake when configuring your project:
+    ```bash
+    cmake -B <build-dir> -S <project-path> -DRGL_CUSTOM_SOURCE_DIR=<rgl-dir>
+    ```
+   If the library is located elsewhere, set its absolute path with the `RGL_CUSTOM_LIBRARY_PATH` variable in the same
+   way.
+
+4. **Register the Gem.** \
+   You can either register the Gem through the Command Line Interface or the O3DE Project Manager:
     - **CLI** \
       Head to your local O3DE engine directory (*o3de-dir*) and register the gem using its path (*gem-path*).
         ```bash
@@ -102,7 +134,7 @@ the **RUNTIME** requirements.*
     - **Project Manager** \
       Open the Project Manager. Select **Gems -> Add Existing Gem**. Locate the gem's directory and select **Choose**.
 
-4. **Enable the Gem in your project.** \
+5. **Enable the Gem in your project.** \
    Once again you can either enable it through the Command Line Interface or the O3DE Project Manager:
 
    ***Note:*** *Please, make sure to enable the ROS2 Gem first.*
@@ -168,10 +200,10 @@ The RGL gem allows for global scene configuration. To achieve this:
 
 If you encounter any issues relating the `libRobotecGPULidar.so` file please follow these steps:
 
-1. Make sure no files named `RGL_DOWNLOAD_IN_PROGRESS` exist inside the build directory of your project. This file prevents the Gem from downloading new binaries and may not be deleted if the O3DE project configuration was unexpectedly stopped.
-2. If this didn't help, try removing the `RGL_VERSION_METADATA` and `ROS_DISTRO_METADATA` metadata files (also located under the build path). This will force the RGL gem to download required native RGL files.
+1. Make sure the `RGL_CUSTOM_SOURCE_DIR` variable points to the directory of a RobotecGPULidar `develop` build with the ROS 2 extension (see **Setup**).
+2. Make sure the `libRobotecGPULidar.so` file exists under `build/lib` in that directory, or that the `RGL_CUSTOM_LIBRARY_PATH` variable points to it.
 
-For more details on how the RGL gem handles downloads of the native RGL library binaries and API source code, please refer to the [FindRGL.cmake](Code/FindRGL.cmake) file.
+For more details on how the RGL Gem locates the native RGL library and its API headers, please refer to the [FindRGL.cmake](Code/FindRGL.cmake) file.
 
 ### Issues related to the in-game lidar behaviour
 
