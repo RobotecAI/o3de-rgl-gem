@@ -53,10 +53,11 @@ You can also choose one of the presets provided by the ROS2 Gem to create a LiDA
 ## Requirements
 
 - [
-  **Runtime requirements** of the Robotec GPU Lidar.
-  ](https://github.com/RobotecAI/RobotecGPULidar/tree/v0.21.0#runtime-requirements)
-- The [Robotec GPU Lidar](https://github.com/RobotecAI/RobotecGPULidar/tree/v0.21.0) library (`libRobotecGPULidar.so`)
-  in version `0.21.0`, built from source with the ROS 2 extension (see **Setup**).
+  **Runtime requirements** of the Robotec GPU Lidar
+  ](https://github.com/RobotecAI/RobotecGPULidar/tree/develop#runtime-requirements), including the CUDA runtime
+  (`libcudart`) installed from NVIDIA.
+- The [Robotec GPU Lidar](https://github.com/RobotecAI/RobotecGPULidar/tree/develop) library (`libRobotecGPULidar.so`)
+  built from source from the `develop` branch with the ROS 2 extension (see **Setup**).
 - Any O3DE project with the [O3DE ROS2 Gem](https://github.com/o3de/o3de-extras/tree/development/Gems/ROS2) enabled.
 - The following ROS 2 packages installed on your system:
     - `cyclonedds`,
@@ -94,13 +95,17 @@ your project (see **Setup**).*
    **_Note:_** _This table describes build combinations that are guaranteed to work. There may exist other working build combinations._
 
 3. **Build and provide the RobotecGPULidar library.** \
-   Build [RobotecGPULidar](https://github.com/RobotecAI/RobotecGPULidar/tree/v0.21.0) `v0.21.0` from source with the
-   ROS 2 extension. Follow its
-   [building instructions](https://github.com/RobotecAI/RobotecGPULidar/tree/v0.21.0#building-on-ubuntu-2224)
-   (CUDA Toolkit, OptiX, `OptiX_INSTALL_DIR`) and the
-   [ROS 2 extension instructions](https://github.com/RobotecAI/RobotecGPULidar/blob/v0.21.0/docs/Ros2Extension.md).
-   With the same ROS 2 distribution sourced as the one used by your project, run in the RobotecGPULidar directory:
+   Build [RobotecGPULidar](https://github.com/RobotecAI/RobotecGPULidar/tree/develop) from source from the `develop`
+   branch with the ROS 2 extension. Follow its
+   [building instructions](https://github.com/RobotecAI/RobotecGPULidar/tree/develop#building-on-ubuntu-2224)
+   (CUDA Toolkit, OptiX 7.2 headers, which are also available from
+   [NVIDIA/optix-dev](https://github.com/NVIDIA/optix-dev/tree/v7.2.0)) and the
+   [ROS 2 extension instructions](https://github.com/RobotecAI/RobotecGPULidar/blob/develop/docs/Ros2Extension.md).
+   With the same ROS 2 distribution sourced as the one used by your project, run:
     ```bash
+    git clone -b develop https://github.com/RobotecAI/RobotecGPULidar.git
+    cd RobotecGPULidar
+    export OptiX_INSTALL_DIR=<optix-dir>
     ./setup.py --install-deps
     ./setup.py --install-ros2-deps
     ./setup.py --with-ros2
@@ -195,7 +200,7 @@ The RGL Gem allows for global scene configuration. To achieve this:
 
 If you encounter any issues relating the `libRobotecGPULidar.so` file please follow these steps:
 
-1. Make sure the `RGL_CUSTOM_SOURCE_DIR` variable points to the directory of a RobotecGPULidar `v0.21.0` build with the ROS 2 extension (see **Setup**).
+1. Make sure the `RGL_CUSTOM_SOURCE_DIR` variable points to the directory of a RobotecGPULidar `develop` build with the ROS 2 extension (see **Setup**).
 2. Make sure the `libRobotecGPULidar.so` file exists under `build/lib` in that directory, or that the `RGL_CUSTOM_LIBRARY_PATH` variable points to it.
 
 For more details on how the RGL Gem locates the native RGL library and its API headers, please refer to the [FindRGL.cmake](Code/FindRGL.cmake) file.
