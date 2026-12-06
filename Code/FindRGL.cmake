@@ -14,33 +14,51 @@
 set(RGL_VERSION 0.21.0)
 set(RGL_TAG v${RGL_VERSION})
 
-# Metadata files used to determine if RGL download is required
-set(RGL_VERSION_METADATA_FILE ${CMAKE_CURRENT_BINARY_DIR}/RGL_VERSION)
-set(ROS_DISTRO_METADATA_FILE ${CMAKE_CURRENT_BINARY_DIR}/ROS_DISTRO)
-
-# Determine RGL binary to download based on ROS distro
-set(ROS_DISTRO $ENV{ROS_DISTRO})
-if($ENV{ROS_DISTRO} STREQUAL "humble")
-    set(RGL_LINUX_ZIP_FILENAME_BASE RGL-full-linux-x64-humble)
-elseif($ENV{ROS_DISTRO} STREQUAL "jazzy")
-    set(RGL_LINUX_ZIP_FILENAME_BASE RGL-full-linux-x64-jazzy)
-else()
-    message(FATAL_ERROR "ROS not found or ROS distro not supported. Please use one of {humble, jazzy}.")
+# Build the RobotecGPULidar library from source (see README.md) and provide the absolute path
+# to the libRobotecGPULidar.so file through the RGL_CUSTOM_LIBRARY_PATH CMake or environment variable.
+set(RGL_CUSTOM_LIBRARY_PATH "" CACHE FILEPATH
+        "Path to the libRobotecGPULidar.so file (RobotecGPULidar ${RGL_VERSION} built with the ROS 2 extension)."
+)
+if (NOT RGL_CUSTOM_LIBRARY_PATH AND DEFINED ENV{RGL_CUSTOM_LIBRARY_PATH})
+    set(RGL_CUSTOM_LIBRARY_PATH $ENV{RGL_CUSTOM_LIBRARY_PATH})
 endif ()
-set(RGL_LINUX_ZIP_FILENAME ${RGL_LINUX_ZIP_FILENAME_BASE}.zip)
+if (NOT RGL_CUSTOM_LIBRARY_PATH)
+    message(FATAL_ERROR "The RobotecGPULidar library was not provided. Build RobotecGPULidar ${RGL_VERSION} with the"
+            " ROS 2 extension and set RGL_CUSTOM_LIBRARY_PATH (CMake or environment variable) to the absolute path"
+            " of the libRobotecGPULidar.so file. See the README.md file of the RGL Gem for details."
+    )
+endif ()
+if (NOT IS_ABSOLUTE "${RGL_CUSTOM_LIBRARY_PATH}")
+    message(FATAL_ERROR "RGL_CUSTOM_LIBRARY_PATH is not an absolute path: ${RGL_CUSTOM_LIBRARY_PATH}")
+endif ()
+if (NOT EXISTS "${RGL_CUSTOM_LIBRARY_PATH}" OR IS_DIRECTORY "${RGL_CUSTOM_LIBRARY_PATH}")
+    message(FATAL_ERROR "RGL_CUSTOM_LIBRARY_PATH does not point to a file: ${RGL_CUSTOM_LIBRARY_PATH}")
+endif ()
 
-set(RGL_LINUX_ZIP_URL https://github.com/RobotecAI/RobotecGPULidar/releases/download/${RGL_TAG}/${RGL_LINUX_ZIP_FILENAME})
+# Metadata file used to determine if the RGL API headers download is required
+set(RGL_VERSION_METADATA_FILE ${CMAKE_CURRENT_BINARY_DIR}/RGL_VERSION)
+
 set(RGL_SRC_ROOT_URL https://raw.githubusercontent.com/RobotecAI/RobotecGPULidar/${RGL_TAG})
 
-set(DEST_SO_DIR ${CMAKE_CURRENT_BINARY_DIR}/3rdParty/RobotecGPULidar)
-set(DEST_API_DIR ${DEST_SO_DIR}/include/rgl/api)
-
-set(SO_FILENAME libRobotecGPULidar.so)
+set(DEST_RGL_DIR ${CMAKE_CURRENT_BINARY_DIR}/3rdParty/RobotecGPULidar)
+set(DEST_API_DIR ${DEST_RGL_DIR}/include/rgl/api)
 
 set(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
 
+# Downloads a single RGL API header. Stops the configuration if the download fails.
+function(rgl_download_api_header HEADER_URL HEADER_DEST)
+    file(DOWNLOAD ${HEADER_URL} ${HEADER_DEST} STATUS RGL_DOWNLOAD_STATUS)
+    list(GET RGL_DOWNLOAD_STATUS 0 RGL_DOWNLOAD_STATUS_CODE)
+    if (NOT RGL_DOWNLOAD_STATUS_CODE EQUAL 0)
+        list(GET RGL_DOWNLOAD_STATUS 1 RGL_DOWNLOAD_STATUS_MESSAGE)
+        file(REMOVE ${HEADER_DEST})
+        file(REMOVE ${RGL_DOWNLOAD_IN_PROGRESS_FILE})
+        message(FATAL_ERROR "Failed to download ${HEADER_URL}: ${RGL_DOWNLOAD_STATUS_MESSAGE}")
+    endif ()
+endfunction()
+
 # This check is performed to mitigate Clion multi-profile project reload issues
-# (each profile would execute the file download, extraction and removal without it).
+# (each profile would execute the file download without it).
 # Note: This check does not provide a full assurance (not atomic) but is good enough
 #       since this is a Clion-specific issue.
 set(RGL_DOWNLOAD_IN_PROGRESS_FILE ${CMAKE_CURRENT_BINARY_DIR}/RGL_DOWNLOAD_IN_PROGRESS)
@@ -49,58 +67,39 @@ if (NOT EXISTS ${RGL_DOWNLOAD_IN_PROGRESS_FILE})
 
     # Read metadata
     set(RGL_VERSION_METADATA " ")
-    set(ROS_DISTRO_METADATA " ")
     if (EXISTS ${RGL_VERSION_METADATA_FILE})
         file(READ ${RGL_VERSION_METADATA_FILE} RGL_VERSION_METADATA)
     endif ()
-    if (EXISTS ${ROS_DISTRO_METADATA_FILE})
-        file(READ ${ROS_DISTRO_METADATA_FILE} ROS_DISTRO_METADATA)
-    endif ()
 
-    # If metadata does not match, download RGL
-    if ((NOT ${RGL_VERSION_METADATA} STREQUAL ${RGL_VERSION}) OR (NOT ${ROS_DISTRO_METADATA} STREQUAL ${ROS_DISTRO}))
-        message("Downloading RGL " ${RGL_VERSION} " for ROS " ${ROS_DISTRO} "...")
-
-        # Download the RGL archive files
-        file(DOWNLOAD
-                ${RGL_LINUX_ZIP_URL}
-                ${DEST_SO_DIR}/${RGL_LINUX_ZIP_FILENAME}
-        )
-
-        # Extract the contents of the downloaded archive files
-        file(ARCHIVE_EXTRACT INPUT ${DEST_SO_DIR}/${RGL_LINUX_ZIP_FILENAME}
-                DESTINATION ${DEST_SO_DIR}
-                PATTERNS ${SO_FILENAME}
-                VERBOSE
-        )
-
-        # Remove the unwanted byproducts
-        file(REMOVE ${DEST_SO_DIR}/${RGL_LINUX_ZIP_FILENAME})
+    # If metadata does not match or the headers are missing, download the RGL API headers
+    if ((NOT ${RGL_VERSION_METADATA} STREQUAL ${RGL_VERSION})
+            OR (NOT EXISTS ${DEST_API_DIR}/core.h) OR (NOT EXISTS ${DEST_API_DIR}/extensions/ros2.h))
+        message("Downloading RGL " ${RGL_VERSION} " API headers...")
 
         # Download API headers
-        file(DOWNLOAD
+        rgl_download_api_header(
                 ${RGL_SRC_ROOT_URL}/include/rgl/api/core.h
                 ${DEST_API_DIR}/core.h
         )
-        file(DOWNLOAD
+        rgl_download_api_header(
                 ${RGL_SRC_ROOT_URL}/extensions/ros2/include/rgl/api/extensions/ros2.h
                 ${DEST_API_DIR}/extensions/ros2.h
         )
 
         # Save current metadata
         file(WRITE ${RGL_VERSION_METADATA_FILE} ${RGL_VERSION})
-        file(WRITE ${ROS_DISTRO_METADATA_FILE} ${ROS_DISTRO})
     endif ()
 
     # Remove the unwanted byproducts
     file(REMOVE ${RGL_DOWNLOAD_IN_PROGRESS_FILE})
 else ()
-    message(WARNING "Omitting the RobotecGPULidar library download. This is intended when using the Clion multi-profile"
-            " project reload. This may also happen due to interruption of previous project configurations. If you have"
-            " any issues related to the libRobotecGPULidar.so file please clear cmake cache before next build attempt."
+    message(WARNING "Omitting the RobotecGPULidar API headers download. This is intended when using the Clion"
+            " multi-profile project reload. This may also happen due to interruption of previous project"
+            " configurations. If you have any issues related to the RGL API headers please clear cmake cache before"
+            " next build attempt."
     )
 endif ()
 
 # Paths used by external targets
-set(RGL_SO_DIR ${DEST_SO_DIR}/${SO_FILENAME})
-set(RGL_INCLUDE_DIR ${DEST_SO_DIR}/include)
+set(RGL_SO_DIR ${RGL_CUSTOM_LIBRARY_PATH})
+set(RGL_INCLUDE_DIR ${DEST_RGL_DIR}/include)
