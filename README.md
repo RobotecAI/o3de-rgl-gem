@@ -105,16 +105,18 @@ your project (see **Setup**).*
     ./setup.py --install-ros2-deps
     ./setup.py --with-ros2
     ```
-   The library can be found under `build/lib/libRobotecGPULidar.so`. \
-   Next, set its absolute path with the `RGL_CUSTOM_LIBRARY_PATH` variable. You can either export it as an environment
-   variable (it needs to be set each time your project is configured):
+   Next, set the absolute path of the RobotecGPULidar directory with the `RGL_CUSTOM_SOURCE_DIR` variable. The Gem
+   uses the API headers from this directory and the library from `build/lib/libRobotecGPULidar.so` inside it. You can
+   either export it as an environment variable (it needs to be set each time your project is configured):
     ```bash
-    export RGL_CUSTOM_LIBRARY_PATH=<rgl-dir>/build/lib/libRobotecGPULidar.so
+    export RGL_CUSTOM_SOURCE_DIR=<rgl-dir>
     ```
    or pass it to CMake when configuring your project:
     ```bash
-    cmake -B <build-dir> -S <project-path> -DRGL_CUSTOM_LIBRARY_PATH=<rgl-dir>/build/lib/libRobotecGPULidar.so
+    cmake -B <build-dir> -S <project-path> -DRGL_CUSTOM_SOURCE_DIR=<rgl-dir>
     ```
+   If the library is located elsewhere, set its absolute path with the `RGL_CUSTOM_LIBRARY_PATH` variable in the same
+   way.
 
 4. **Register the Gem.** \
    You can either register the Gem through the Command Line Interface or the O3DE Project Manager:
@@ -193,11 +195,10 @@ The RGL Gem allows for global scene configuration. To achieve this:
 
 If you encounter any issues relating the `libRobotecGPULidar.so` file please follow these steps:
 
-1. Make sure the `RGL_CUSTOM_LIBRARY_PATH` variable points to the `libRobotecGPULidar.so` file of a RobotecGPULidar `v0.21.0` build with the ROS 2 extension (see **Setup**).
-2. Make sure no files named `RGL_DOWNLOAD_IN_PROGRESS` exist inside the build directory of your project. This file prevents the Gem from downloading the RGL API headers and may not be deleted if the O3DE project configuration was unexpectedly stopped.
-3. If this didn't help, try removing the `RGL_VERSION` metadata file (also located under the build path). This will force the RGL Gem to download the RGL API headers again.
+1. Make sure the `RGL_CUSTOM_SOURCE_DIR` variable points to the directory of a RobotecGPULidar `v0.21.0` build with the ROS 2 extension (see **Setup**).
+2. Make sure the `libRobotecGPULidar.so` file exists under `build/lib` in that directory, or that the `RGL_CUSTOM_LIBRARY_PATH` variable points to it.
 
-For more details on how the RGL Gem locates the native RGL library and downloads the API source code, please refer to the [FindRGL.cmake](Code/FindRGL.cmake) file.
+For more details on how the RGL Gem locates the native RGL library and its API headers, please refer to the [FindRGL.cmake](Code/FindRGL.cmake) file.
 
 ### Issues related to the in-game lidar behavior
 
